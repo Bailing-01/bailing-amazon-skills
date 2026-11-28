@@ -14,8 +14,9 @@ ABA 品牌视图搜索查询绩效 — 确定性加工链 (S2-S4) 统一脚道
   - head_gaps:    最新周头部 10 词 CTR/Conv Gap 明细 (数组)
   - tail_categories: 最新周长尾词 6 大意图分类统计 (数组)
   - price_segments:  最新周 5 价位段深度分析 (数组)
-  - weekly_trend:  多周漏斗率/份额趋势 + 关键词流动 (数组, 单周时为空)
+  - weekly_trend:  多周漏斗率/份额趋势 + 关键词流动 (多周为对象, 单周时为空数组)
   - keyword_tags_csv: 31 列标签表 CSV 文件路径 (字符串)
+  - report_html: 内置模板写出的 HTML 绝对路径 (字符串)
 
 依赖:
   - linkfox_paths.resolve_data_path() 用于 keyword_tags CSV 落盘
@@ -896,6 +897,11 @@ def main():
             "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(ts)),
         },
     }
+
+    from render_report import write_brand_report
+    html_path = linkfox_paths.resolve_report_path("aba-brand-analysis", ts, "html")
+    html_info = write_brand_report(result, html_path)
+    result["report_html"] = html_info["path"]
 
     print(json.dumps(result, ensure_ascii=False, default=str))
 

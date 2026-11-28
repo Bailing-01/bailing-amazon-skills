@@ -594,6 +594,22 @@ def compare_periods(current_data, prev_data, period_label='当前周期', prev_l
     return results
 
 
+def _attach_html(output_data, output_path):
+    """用内置模板写出 HTML，并把路径写入 report_html。不查找外部排版脚本。"""
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    if script_dir not in sys.path:
+        sys.path.insert(0, script_dir)
+    from render_report import write_search_term_report
+    if output_path:
+        html_path = os.path.splitext(output_path)[0] + ".html"
+    else:
+        html_path = os.path.abspath("amazon-search-term-report.html")
+    info = write_search_term_report(output_data, html_path)
+    output_data["report_html"] = info["path"]
+    print(f"HTML: {info['path']} ({info['bytes']} bytes)", file=sys.stderr)
+    return info
+
+
 def main():
     parser = argparse.ArgumentParser(description='亚马逊搜索词Bailing分析V2')
     parser.add_argument('--excel', required=True, help='当前周期Excel文件路径')
@@ -640,6 +656,7 @@ def main():
         else:
             output_data = pareto_result
 
+        _attach_html(output_data, args.output)
         output = json.dumps(output_data, ensure_ascii=False, indent=2, default=str)
 
         if args.output:
@@ -669,6 +686,7 @@ def main():
             output_data['period_comparison'] = comparison
             output_data['has_comparison'] = True
 
+            _attach_html(output_data, args.output)
             output = json.dumps(output_data, ensure_ascii=False, indent=2, default=str)
             if args.output:
                 with open(args.output, 'w', encoding='utf-8') as f:
