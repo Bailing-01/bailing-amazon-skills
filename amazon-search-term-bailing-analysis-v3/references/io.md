@@ -67,4 +67,4 @@ print("Saved full response: " + json.dumps(abs_media_paths, ensure_ascii=False))
 
 ### 4.1 报告 HTML
 
-需要精美报告时由 SKILL.md「报告产物」章节 handoff 给 `linkfox-report-generator`；不要在 JSON 里写 blocks / 自拼 HTML。
+HTML 由 `scripts/render_report.py` 从分析 JSON 生成。`run_analysis.py` 会把绝对路径写入 `report_html`。不需要 linkfox-report-generator。

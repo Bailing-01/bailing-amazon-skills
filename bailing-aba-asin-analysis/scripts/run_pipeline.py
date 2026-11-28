@@ -13,9 +13,10 @@ from collections import defaultdict
 # Import linkfox_paths for session-aware path resolution
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
-    from linkfox_paths import resolve_data_path, session_root
+    from linkfox_paths import resolve_data_path, resolve_report_path, session_root
 except ImportError:
     resolve_data_path = None
+    resolve_report_path = None
     session_root = None
 
 def main():
@@ -423,6 +424,16 @@ def main():
         "q3_keywords": sorted([r for r in keyword_gaps if r["quadrant"] == "Q3"], key=lambda x: x["asin_purchases"], reverse=True)[:30],
         "q4_keywords": sorted([r for r in keyword_gaps if r["quadrant"] == "Q4"], key=lambda x: x["asin_clicks"], reverse=True)[:30],
     }
+
+    from render_report import write_asin_report
+    if resolve_report_path:
+        html_path = resolve_report_path("aba-asin-analysis", __import__("time").time(), "html")
+    elif data_dir:
+        html_path = os.path.join(data_dir, "aba-asin-analysis.html")
+    else:
+        html_path = os.path.abspath("aba-asin-analysis.html")
+    html_info = write_asin_report(result, html_path)
+    result["report_html"] = html_info["path"]
 
     print(json.dumps(result, ensure_ascii=False, default=str))
 

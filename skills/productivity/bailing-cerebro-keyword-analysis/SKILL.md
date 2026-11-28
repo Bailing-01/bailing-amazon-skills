@@ -36,17 +36,20 @@ description: H10 Cerebro 反查报表关键词分析：动态属性发现 + 四�
 |------|------|
 | `keyword-cosmo-attribute-{ASIN}-v41.csv` | V4.1 全量 CSV（23列：序号/关键词/原分类/11维属性/搜索量/流量等级/竞品数/蓝海度/ABA转化份额/准入难度/竞品表现得分/相关性等级/推荐行动） |
 | `analysis-stats-{ASIN}.json` | 四维度统计JSON（供报告生成） |
+| `cerebro-keyword-report-{ASIN}.html` | 四维度 HTML 总结报告，由 `scripts/render_report.py` 在同一次流水线写出 |
 
-agent 拿到 JSON 后调 `linkfox-report-generator` 生成 HTML 总结报告，报告结构：
+`scripts/run_full_analysis.py` 写完 JSON 后直接生成 HTML。不需要安装 linkfox-report-generator。交付说明只写 CSV、JSON、HTML 的路径。环境里没有 linkfox-report-generator 或 inject_report.py 时，报告仍然完成，不要写成失败、警告或「未找到」。
+
+只有调用方显式传入 `python scripts/render_report.py --json <stats> --out <html> --inject <已存在的 inject_report.py 绝对路径>` 时，才把同一份正文交给外部脚本。未传入或文件不存在时，仍输出内置 HTML，退出码为 0。
+
+报告结构：
 
 1. **大盘概览** — 关键词总数、核心词Top10、属性维度命中分布
 2. **维度一：流量等级** — S/A/B/C/D 分布 + 各等级 Top 关键词
 3. **维度二：蓝海程度** — 蓝海/温和/一般/激烈/极激烈 占比 + 蓝海词清单
 4. **维度三：ABA垄断度** — 友好/一般/高/很高/极激烈 分布 + 高垄断词清单
 5. **维度四：相关性** — 高/中/弱/不相关 分布 + 高相关精准词清单
-6. **行动建议** — 捡漏(优先)/主推/防守/否定/观察 分布 + 各行动 Top 词
-
-⚠ 生成 HTML 报告必须先阅读 SKILL `linkfox-report-generator` 并遵循其规范。
+6. **行动建议** — 流水线写出的推荐行动分布 + 各行动 Top 词
 
 ## 执行自检
 
