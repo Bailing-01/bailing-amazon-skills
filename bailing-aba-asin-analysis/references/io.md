@@ -30,8 +30,8 @@ python scripts/response_io.py read <文件> --fields "weekly_trend,keyword_gaps"
 
 ## 3. 传输层
 
-最终报告经 `linkfox-report-generator` 的 inject_report.py 落盘，路径由该 skill 返回。
-agent 在对话中输出报告路径即可。
+最终 HTML 由 `scripts/render_report.py` 落盘，绝对路径在 stdout JSON 的 `report_html`。
+agent 在对话中输出该路径即可。不需要 linkfox-report-generator。
 
 ## 4. 载荷
 

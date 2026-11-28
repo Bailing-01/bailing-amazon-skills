@@ -828,6 +828,11 @@ def run_pipeline(xlsx_path, asin, output_dir):
     with open(stats_json, 'w', encoding='utf-8') as f:
         json.dump(stats, f, ensure_ascii=False, indent=2)
 
+    html_path = os.path.join(output_dir, f'cerebro-keyword-report-{asin}.html')
+    from render_report import write_cerebro_report
+    html_info = write_cerebro_report(stats, html_path, asin=asin)
+    print(f"HTML: {html_info['path']}")
+
     # Verify CSV
     with open(v41_csv, 'r', encoding='utf-8-sig') as f:
         rows_check = list(csv.reader(f))

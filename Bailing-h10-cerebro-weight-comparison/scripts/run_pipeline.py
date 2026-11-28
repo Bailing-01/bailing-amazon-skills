@@ -420,11 +420,16 @@ def main():
     except Exception as e:
         sys.stderr.write(f"Excel export warning: {e}\n")
 
+    from render_report import write_weight_report
+    html_path = resolve_report_path("weight-comparison", ts, "html")
+    html_info = write_weight_report(output, html_path)
+
     # Output per skill-output-protocol (JSON as primary)
     size = os.path.getsize(json_path)
     excel_size = os.path.getsize(excel_path) if os.path.isfile(excel_path) else 0
     print(f"JSON: {json_path} ({size} bytes)")
     print(f"Excel: {excel_path} ({excel_size} bytes)")
+    print(f"HTML: {html_info['path']} ({html_info['bytes']} bytes)")
     print(f"Saved full response: {json_path} ({size} bytes)")
 
 
