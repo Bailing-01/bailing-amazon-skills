@@ -9,6 +9,7 @@
 亚马逊所有sop基本功 Ai化
 
 新增：
+- `Bailing8.0/` — 巴菲特蒸馏Skill：通用决策检查（先列失败，再问懂不懂，发现错了马上停）
 - `bailing-new-product-keyword-lexicon/` — 新品前期词库建立 1.0：用一组竞品 ASIN 做词库根表（一次多 ASIN 相关性，再补权重、四维和 COSMO）。不是单 ASIN 权重对比
 - `bid-placement-optimization/` — 竞价策略与广告位加价优化（旧本地编号 skill-1789097410191）：保本约束下给出底价与广告位溢价建议，只生成建议、不自动改广告
 - `amazon-listing-copy/` — 亚马逊 Listing 文案撰写（标题、五点、商品描述、Search Terms 和后台属性），五步采数后写稿
