@@ -91,6 +91,27 @@ class ImageRouteTests(unittest.TestCase):
                 hits.append(f"{path.relative_to(ROOT)}: missing explicit-tool rule")
         self.assertEqual(hits, [])
 
+    def test_scene_skill_continues_when_gsk_call_fails(self):
+        required = (
+            "If the user explicitly names an image tool, use that tool only.",
+            "If `gsk img` is on PATH but the call fails or cannot save the file, continue with this session's `ImageGen` or `image_gen` without asking.",
+            "Only deliver the prompt pack if every route, including the session image tool, has failed.",
+        )
+        blocked = "when the helper and `gsk` are not available"
+        files = (
+            ROOT / "bailing-scene-image-generator/SKILL.md",
+            ROOT / "bailing-scene-image-generator/references/generation-tools.md",
+        )
+        hits = []
+        for path in files:
+            text = path.read_text(encoding="utf-8")
+            for phrase in required:
+                if phrase not in text:
+                    hits.append(f"{path.relative_to(ROOT)}: missing {phrase}")
+            if blocked in text:
+                hits.append(f"{path.relative_to(ROOT)}: still limits ImageGen to gsk being unavailable")
+        self.assertEqual(hits, [])
+
     def test_auto_route_skips_tools_that_are_not_installed(self):
         module = load_script()
         with mock.patch.object(module, "helper_ready", return_value=False), mock.patch.object(module, "api_ready", return_value=False):

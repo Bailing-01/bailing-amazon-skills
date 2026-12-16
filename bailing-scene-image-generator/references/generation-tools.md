@@ -6,11 +6,11 @@ Read this file for direct image generation. Unless the user explicitly asks for 
 
 If the user explicitly names an image tool, use that tool only.
 
-Otherwise use the first tool that is actually available. Do not ask for approval when an earlier tool is missing or its call fails.
+Otherwise use the first tool that can save the file. Do not ask for approval when an earlier tool is missing or its call fails. If `gsk img` is on PATH but the call fails or cannot save the file, continue with this session's `ImageGen` or `image_gen` without asking. Only deliver the prompt pack if every route, including the session image tool, has failed.
 
 1. The deployment helper, only when the helper file exists and PowerShell can run it. Resolve `BAILING_IMAGE_GENERATOR` first, then `%LOCALAPPDATA%\ApiCodexOneClick\tools\generate-image.ps1`. If neither file exists, or PowerShell is not installed, skip this route without calling it. Do not ask the user for an API key. When this route is selected, the helper owns the endpoint, model, key selection, request shape, output saving, and Markdown preview. It routes reference-image requests to `https://__BAILING_DOMAIN_KEEP__/v1/images/edits` and text-only requests to `https://__BAILING_DOMAIN_KEEP__/v1/images/generations`, using model `gpt-image-2`.
-2. `gsk img` + gpt-image-2, when the `gsk` command is on PATH. Call once per image with `--args-file` JSON (`model`, `aspect_ratio`, `image_urls`, and the full prompt `query`).
-3. The image tool built into this session: WorkBuddy/CodeBuddy `ImageGen`, or Codex `image_gen`. Call it directly when the helper and `gsk` are not available. A missing Windows helper is not a reason to wait.
+2. `gsk img` + gpt-image-2, when the `gsk` command is on PATH. Call once per image with `--args-file` JSON (`model`, `aspect_ratio`, `image_urls`, and the full prompt `query`). If `gsk img` is on PATH but the call fails or cannot save the file, continue with this session's `ImageGen` or `image_gen` without asking.
+3. The image tool built into this session: WorkBuddy/CodeBuddy `ImageGen`, or Codex `image_gen`. Call it when the helper is not installed, when `gsk` is not on PATH, and when `gsk` is on PATH but `gsk img` fails or cannot save the file. If `gsk img` is on PATH but the call fails or cannot save the file, continue with this session's `ImageGen` or `image_gen` without asking. A missing Windows helper is not a reason to wait.
 4. An OpenAI-compatible HTTP image API, only when `IMG_API_KEY`, `OPENAI_API_KEY`, or `API_KEY` is already configured.
 
 Default scene-image size is square `1:1`; use size `1024x1024` unless the user specifies another size.
@@ -69,7 +69,7 @@ For more than one helper image, use staggered concurrency:
 - After every successful generation, confirm the local file exists.
 - The final response must list the local path for each image and show Markdown previews when supported.
 - If helper output returns a URL or base64 data instead of a path, save it to the local output directory before delivery.
-- If every available route fails, explain the failure reasons where available and deliver the prompt pack as a fallback, clearly stating that images were not generated. Do not invent image files.
+- Only deliver the prompt pack if every route, including the session image tool, has failed. Explain the failure reasons where available and state that images were not generated. Do not invent image files. A failed `gsk img` call is not enough to stop at the prompt pack.
 
 ## No Automatic Regeneration
 
