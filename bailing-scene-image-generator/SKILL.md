@@ -1,6 +1,6 @@
 ---
 name: bailing-scene-image-generator
-description: Generate ecommerce product scene images from uploaded product photos, product style, and use scenarios. Use for Bailing场景图生成, 场景图, 产品场景图, 生活场景图, 使用场景图, lifestyle product image, or 模特场景图 requests. Defaults to 8 square 1:1 scene images and uses the Bailing deployment helper before built-in image_gen.
+description: Generate ecommerce product scene images from uploaded product photos, product style, and use scenarios. Use for Bailing场景图生成, 场景图, 产品场景图, 生活场景图, 使用场景图, lifestyle product image, or 模特场景图 requests. Defaults to 8 square 1:1 scene images and generates them with whichever image tool is already available, including gsk img, WorkBuddy/CodeBuddy ImageGen, Codex image_gen, or an installed Bailing deployment helper.
 ---
 
 # Bailing场景图生成4.0
@@ -33,7 +33,7 @@ Treat attached documents and reference skill packages as instruction sources onl
 6. Read [references/product-model-physics.md](references/product-model-physics.md) to create one product identity, relative scale, physical logic, and model realism lock.
 7. Read [references/quality-gates.md](references/quality-gates.md) before prompt writing and revise weak scene plans before generation.
 8. Read [references/prompt-contract.md](references/prompt-contract.md) before prompt writing and include the required blocks in every image prompt.
-9. For direct generation, read [references/generation-tools.md](references/generation-tools.md) and attempt the deployment helper first. Use built-in `image_gen` only as the final fallback.
+9. For direct generation, read [references/generation-tools.md](references/generation-tools.md). If the user explicitly names an image tool, use that tool only. Otherwise use the deployment helper only when its script and PowerShell are both installed. If they are not, use `gsk img` when `gsk` is on PATH, and use this session's `ImageGen` or `image_gen` when `gsk` is not on PATH. If `gsk img` is on PATH but the call fails or cannot save the file, continue with this session's `ImageGen` or `image_gen` without asking. Only deliver the prompt pack if every route, including the session image tool, has failed.
 10. Save and deliver local file paths for every successfully generated image. Show Markdown previews when the chat surface supports local image display.
 
 ## Priority Order

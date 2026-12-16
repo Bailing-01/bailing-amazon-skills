@@ -9,7 +9,7 @@
 ## 这个 Skill 做什么
 
 Bailing 场景图生成 4.0：根据上传的产品图、产品风格和使用场景，生成电商产品场景图。  
-默认输出 8 张 1:1 方图，优先走 Bailing 部署助手，再用内置 image_gen。
+默认输出 8 张 1:1 方图。出图用当前环境里已经有的工具：`gsk img`、WorkBuddy/CodeBuddy ImageGen、Codex image_gen，或已安装的 Bailing 部署助手。缺某一个不阻断。用户明确指定某个工具时，只使用那个工具。
 
 ## 怎么用
 

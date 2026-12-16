@@ -1,17 +1,25 @@
 # Generation Backend
 
-Use this file before final image generation. The goal is to use `gsk img` + gpt-image-2 first, then a working fallback without hard-coding credentials or forcing one local environment.
+Use this file before final image generation. `gsk img`, the Windows deployment helper, and HTTP are optional. The session's built-in image tool is enough to finish the image set.
 
 ## Route Priority
 
-1. **Preferred: `gsk img` + gpt-image-2.** Call once per final image with `--args-file` JSON (`model`, `aspect_ratio`, `image_urls`, and the full `query` from the Prompt Contract in `SKILL.md`). Do not send abstract style-only prompts.
-2. If the preferred route is unavailable or fails, explain the reason and get the user's approval, then use an existing Bailing deployment helper in the active workspace when present.
-3. Or, after the same approval, use a fixed-interface generation script from a related Bailing skill when it is present and configured.
-4. Built-in `image_gen` is the last fallback, and also requires the user approval in step 2. Do not switch to it just to save steps.
+If the user explicitly names an image tool, use that tool only.
+
+Otherwise use the first route that is actually available. Do not ask for approval when an earlier route is missing or its call fails. Record which route saved the file.
+
+1. **`gsk img` + gpt-image-2, when `gsk` is on PATH.** Call once per final image with `--args-file` JSON (`model`, `aspect_ratio`, `image_urls`, and the full `query` from the Prompt Contract in `SKILL.md`). Do not send abstract style-only prompts.
+2. **This session's built-in image tool.** WorkBuddy/CodeBuddy `ImageGen`, or Codex `image_gen`. Call it directly. Do not require `gsk`, PowerShell, or `generate-image.ps1` first.
+3. **Bailing deployment helper, only when the helper file exists and PowerShell can run it.** Resolve `BAILING_IMAGE_GENERATOR`, then `%LOCALAPPDATA%\ApiCodexOneClick\tools\generate-image.ps1`. If neither file exists, skip this route.
+4. **OpenAI-compatible HTTP, only when an image API key is already configured** (`IMG_API_KEY`, `OPENAI_API_KEY`, or `API_KEY`). A fixed-interface script from a related Bailing skill counts only when that script is present and configured.
+
+A missing `gsk` binary, a missing Windows helper, or a missing PowerShell is not an error and does not need a second confirmation.
 
 ## Discovery
 
-Search locally before choosing the backend:
+The PowerShell search below is only for the optional helper route. Do not delay `gsk img`, `ImageGen`, or `image_gen` while looking for it.
+
+Search locally before using the helper route:
 
 ```powershell
 Get-ChildItem -Recurse -File -Include *generate*.py,*generate*.js,*image*.py,*image*.js,*fallback-generation.md
@@ -122,11 +130,10 @@ Do not write credentials into files. Use existing `.env`, environment variables,
 
 ## Fallback Rules
 
-If the preferred `gsk img` + gpt-image-2 route is unavailable, fails, or cannot save/display the result, do not silently switch backends. Report the attempted route and a high-level failure reason, get the user's approval, then use a Bailing deployment helper, a fixed-interface script, or built-in `image_gen`.
+If `gsk img` is unavailable, fails, or cannot save the file, continue with the next available route in the priority list. Do not ask the user before using `ImageGen` or `image_gen`.
 
-When falling back, report:
+When more than one route was tried, record:
 
 - attempted route
-- failure reason at a high level
-- user approval to switch
+- failure reason at a high level, with no secrets
 - final route used

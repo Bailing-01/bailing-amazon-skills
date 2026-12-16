@@ -18,10 +18,15 @@ Hard count rule: the default deliverable is exactly 21 final images. Do not rein
 
 ## 0. Generation Backend (hard rule, added in 4.2)
 
-- **Preferred route: `gsk img` + gpt-image-2.** Call once per image with `--args-file` JSON that includes the real reference image URL(s) and the full prompt query required by the Prompt Contract below.
-- Codex / built-in `image_gen` and other backends are **fallbacks only**. Explain why the preferred route cannot be used and get the user's approval before switching. Do not change backends just to save steps.
+- If the user explicitly names an image tool, use that tool only.
+- Otherwise use the first tool that is actually available. Do not ask for approval to leave a tool that is not installed or whose call failed:
+  1. `gsk img` + gpt-image-2, when the `gsk` command is on PATH. Call once per image with `--args-file` JSON that includes the real reference image URL(s) and the full prompt query required by the Prompt Contract below.
+  2. The image tool built into this session: WorkBuddy/CodeBuddy `ImageGen`, or Codex `image_gen`.
+  3. The Bailing deployment helper, only when `BAILING_IMAGE_GENERATOR` or `%LOCALAPPDATA%\ApiCodexOneClick\tools\generate-image.ps1` exists and PowerShell can run it.
+  4. An OpenAI-compatible HTTP image API, only when an image API key is already configured.
+- A missing `gsk` command, a missing Windows helper, or a missing PowerShell is not a failure. Skip that route and generate with the next available tool.
 - Record the backend, reference images, and full prompt for every image in the generation log so the run can be reproduced.
-- Read `references/generation-backend.md` for route details, helper argument rules, and fallback reporting.
+- Read `references/generation-backend.md` for route details and helper argument rules.
 
 ## 1. Prompt Contract (added in 4.2: be specific, not abstract)
 
@@ -54,10 +59,10 @@ Every image prompt must include all of the following. Do not write only abstract
 3. Read `references/image-specs.md` before writing prompts or resizing outputs.
 4. Read `references/page-task-table.md` before creating the 21-image task table.
 5. Read `references/quality-rules.md` before generation and again before delivery QA.
-6. Read `references/generation-backend.md` before choosing the generation route. Follow section 0: prefer `gsk img` + gpt-image-2.
+6. Read `references/generation-backend.md` before choosing the generation route. Follow section 0. Use `gsk img` when it is on PATH; otherwise use the session's `ImageGen` or `image_gen` without asking.
 7. Build a complete `Product Master Description` and reuse the full text in every generated visual prompt (Prompt Contract item 4).
 8. Generate every final visual as a separate image. Do not use a collage as a substitute for an individual final image.
-9. Use the backend order in section 0 and `references/generation-backend.md`. If the preferred `gsk img` + gpt-image-2 route is unavailable or failed, explain the reason and get user approval before falling back to a Bailing deployment helper, a fixed API script, or built-in `image_gen`.
+9. Use the backend order in section 0 and `references/generation-backend.md`. If `gsk img` is missing or its call fails, generate with WorkBuddy/CodeBuddy `ImageGen` or Codex `image_gen` when that tool is in this session. Do not stop to ask. Use the deployment helper or HTTP API only when that route is actually installed.
 10. When passing product or reference images to a PowerShell helper, follow `references/generation-backend.md`: pass one semicolon-joined string to `-ReferenceImage`, never a PowerShell array or comma-separated path list.
 11. For multi-image helper generation, follow `references/generation-backend.md`: prefer 3-second staggered background submission, then automatically fall back to serial generation if background jobs fail.
 12. Use `scripts/visual_size_helper.py` only for deterministic resize, crop, padding, format conversion, and dimension checks.
@@ -107,7 +112,7 @@ Desktop and mobile A+ modules may share the same selling logic, but must be inde
 
 Deliver:
 
-- Generation method used: `gsk img` + gpt-image-2, or an approved fallback (Bailing helper, fixed API script, or built-in `image_gen`).
+- Generation method used: whichever available route produced the file (`gsk img`, WorkBuddy/CodeBuddy `ImageGen`, Codex `image_gen`, the Bailing helper, or HTTP).
 - Save directory.
 - Numbered file list grouped by main, secondary, desktop A+, and mobile A+.
 - Contact sheet path when created.

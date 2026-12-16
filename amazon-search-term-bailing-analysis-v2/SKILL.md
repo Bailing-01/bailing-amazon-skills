@@ -29,7 +29,7 @@ description: 亚马逊SP广告搜索词展示量份额报告全流程分析V2：
 
 L1{S1} → L2{S2} → L3{S3} → L4{S4} → L5{S5}
 
-S1→S2→S3 为确定性链（读取Excel→结构提取→搜索词聚合），打包进 `scripts/run_analysis.py` 一次执行；S4 为报告生成（调用 linkfox-report-generator）；S5 为交付。
+S1→S2→S3 为确定性链（读取Excel→结构提取→搜索词聚合），打包进 `scripts/run_analysis.py` 一次执行；S4 为报告生成（同一脚本用内置模板写出 HTML）；S5 为交付。
 
 ## 流水线
 
@@ -38,13 +38,13 @@ S1→S2→S3 为确定性链（读取Excel→结构提取→搜索词聚合）�
 | S1 读取Excel | 读取原始报告sheet，按列映射提取全部行 | `scripts/run_analysis.py` | 无 | 供S2/S3消费 | `references/steps/S1.md` |
 | S2 结构提取 | 提取广告组合→活动→投放层级，按产品拆分 | `scripts/run_analysis.py` | S1 | 进入报告模块一 | `references/steps/S2.md` |
 | S3 搜索词聚合 | 按产品+搜索词聚合，帕累托+份额分级+长尾分类 | `scripts/run_analysis.py` | S1 | 进入报告模块二 | `references/steps/S3.md` |
-| S4 生成报告 | 将S2+S3数据写成HTML片段，注入模板落盘 | `linkfox-report-generator` | S2,S3 | 最终交付物 | `references/steps/S4.md` |
+| S4 生成报告 | 将S2+S3数据写成完整 HTML 并落盘 | `scripts/render_report.py` | S2,S3 | 最终交付物 | `references/steps/S4.md` |
 | S5 交付 | 输出报告路径 | agent | S4 | 用户获取报告 | `references/steps/S5.md` |
 | S6 周期对比 | 双周期对比分析（份额/排名/CPC/ACOS变化+新增/消失词） | `scripts/run_analysis.py --excel-prev` | S1-S3 | 进入报告模块三 | `references/steps/S6.md` |
 
 ## 报告产物
 
-报告章节与数据来源（样式由 linkfox-report-generator 接管，本 skill 只备数据）：
+报告章节与数据来源（HTML 由本技能内置模板生成）：
 
 - **模块一：广告结构分析**（一~六）
   - 报表结构总览：组合数/活动数/投放数/搜索词数/花费/订单/CVR（来自S2）
@@ -60,7 +60,7 @@ S1→S2→S3 为确定性链（读取Excel→结构提取→搜索词聚合）�
 
 元信息：生成时间（ISO 8601）/ 参数快照 / 数据来源清单 / 局限性说明。
 
-> ⚠ 生成报告必须先阅读 SKILL `linkfox-report-generator` 并遵循其规范：样式、排版、md/html 导出、元信息块统统由它负责，本 skill 不得复制报告样式或 html 模板。
+不需要安装 linkfox-report-generator。`run_analysis.py` 在搜索词聚合完成后写出 HTML，路径在 JSON 字段 `report_html`，标准错误有一行 `HTML:`。交付说明只写该路径。环境里没有 linkfox-report-generator 或 inject_report.py 时，报告仍然完成，不要写成失败、警告或「未找到」。只有显式传入 `--inject <已存在的 inject_report.py 绝对路径>` 时才使用外部模板。
 
 ## 执行自检
 

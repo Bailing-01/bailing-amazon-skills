@@ -42,4 +42,8 @@ python scripts/run_pipeline.py '<JSON 参数包>'
 
 ## 4. 报告 HTML
 
-需要报告时 handoff 给 `linkfox-report-generator`；不在 JSON 里自拼 HTML。
+HTML 由 `scripts/render_report.py` 从上述 JSON 生成，`run_pipeline.py` 会把路径打在 `HTML:` 行。不需要 linkfox-report-generator。单独重渲染：
+
+```bash
+python scripts/render_report.py --json <weight-analysis.json> --out <report.html>
+```

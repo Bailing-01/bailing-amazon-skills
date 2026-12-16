@@ -30,11 +30,11 @@ L1{S1} → L2{S2}
 | 步骤 | 做什么（一句话） | 调用 | 依赖 | 用途 | 详情 |
 |------|----------------|------|------|------|------|
 | S1 计算权重+输出Excel | 读取多个Cerebro xlsx，按公式计算三方权重，输出格式化Excel(4 Sheet)+JSON数据 | `scripts/run_pipeline.py` | 无 | 供S2报告消费 | `references/steps/S1.md` |
-| S2 生成HTML报告 | 读取S1的JSON，写HTML片段，调inject_report生成最终报告 | `linkfox-report-generator` | S1 | 交付用户 | `references/steps/S2.md` |
+| S2 生成HTML报告 | 读取S1的JSON，由本技能内置模板写成完整 HTML | `scripts/render_report.py` | S1 | 交付用户 | `references/steps/S2.md` |
 
 ## 报告产物
 
-报告章节与数据来源（样式由 linkfox-report-generator 接管，本 skill 只备数据）：
+报告章节与数据来源（HTML 由本技能 `scripts/render_report.py` 生成，`run_pipeline.py` 会一并落盘）：
 
 - KPI概览：三ASIN总权重、总搜索量、共有关键词数、最大权重差距（来自S1 JSON summaries）
 - 整体权重对比：柱状图+对比卡片，三ASIN广告/自然/总权重（来自S1 JSON summaries）
@@ -42,11 +42,11 @@ L1{S1} → L2{S2}
 - TOP20高权重关键词对比表（来自S1 JSON full_table_top100）
 - 核心关键词差距分析：共有词按差距排序TOP15（来自S1 JSON comparison_top50）
 - 各ASIN TOP10关键词（来自S1 JSON top30_per_asin）
-- 竞争研判与建议：SWOT + 行动建议（agent基于S1数据生成）
+- 竞争研判与建议：由 S1 summaries 直接比较领先 ASIN、权重占比和最大差距词
 
 元信息：生成时间、参数快照（rank_cutoff/formula/alpha）、数据来源ASIN清单。
 
-> ⚠ 生成报告必须先阅读 SKILL `linkfox-report-generator` 并遵循其规范：样式、排版、md/html 导出、元信息块统统由它负责，本 skill 不得复制报告样式或 html 模板。
+不需要安装 linkfox-report-generator。交付说明写 Excel 与 HTML 路径即可。环境里没有 linkfox-report-generator 或 inject_report.py 时，报告仍然完成，不要写成失败、警告或「未找到」。只有显式传入 `--inject <已存在的 inject_report.py 绝对路径>` 时才使用外部模板；未传入或文件不存在时退出码仍为 0，产物是内置 HTML。
 
 ## 执行自检
 

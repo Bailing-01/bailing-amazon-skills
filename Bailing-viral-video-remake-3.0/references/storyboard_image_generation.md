@@ -4,12 +4,15 @@ Use this file when a visual director storyboard sheet is required.
 
 ## Priority
 
-1. Use `scripts/generate_storyboard_image.py` for normal storyboard image generation.
-2. The script first tries the deployment helper written by the installer:
-   `%LOCALAPPDATA%\ApiCodexOneClick\tools\generate-image.ps1`
-3. The helper routes reference-image requests to `https://xinghe.xin/v1/images/edits` and text-only requests to `https://xinghe.xin/v1/images/generations`.
-4. If the helper is missing or fails, the script falls back to direct OpenAI-compatible HTTP calls with model `gpt-image-2`.
-5. Use built-in Codex `image_gen` only as the final fallback when the helper/script/API path is unavailable, fails, or cannot save a local storyboard sheet.
+If the user explicitly names an image tool, pass that tool as `--backend` (`gsk`, `ImageGen`, `image_gen`, `helper`, or `api`) and do not switch away from it.
+
+Otherwise run `scripts/generate_storyboard_image.py` with the default `--backend auto`:
+
+1. The script uses the deployment helper only when `BAILING_IMAGE_GENERATOR` or `%LOCALAPPDATA%\ApiCodexOneClick\tools\generate-image.ps1` exists and PowerShell can run it. The helper routes reference-image requests to `https://xinghe.xin/v1/images/edits` and text-only requests to `https://xinghe.xin/v1/images/generations`.
+2. If the helper is not installed, the script uses direct OpenAI-compatible HTTP calls with model `gpt-image-2` only when an image API key is already configured.
+3. If neither script route can save the sheet, the process exits `3` with `action` set to `generate_with_host_tool` and `host_image_tool_required` set to true. This is not a failed delivery. Generate `prompt_path` with the first tool in `use_first_available` that this session actually has. That list is `gsk img` when `gsk` is on PATH, then WorkBuddy/CodeBuddy `ImageGen`, then Codex `image_gen`. If that call fails, try the next listed tool. Save the file to `output_path`. Do not ask for approval.
+
+For `gsk img`, call `gsk img --args-file` with JSON fields `model` (`gpt-image-2`), `aspect_ratio`, `image_urls`, and `query` (the full prompt).
 
 ## Defaults
 
