@@ -68,11 +68,7 @@ Every prompt must be standalone and include:
 
 ## 7. Generation Backend
 
-Prefer this order:
-
-1. Existing Bailing deployment helper or fixed API route available in the current workspace or configured environment.
-2. Bundled compatible fixed-interface generation scripts when present and configured.
-3. Built-in `image_gen` final fallback.
+Follow `SKILL.md` section 0 and `references/generation-backend.md`. If the user explicitly named a tool, use only that tool. Otherwise use the first tool this environment actually has: `gsk img` when `gsk` is on PATH, then WorkBuddy/CodeBuddy `ImageGen` or Codex `image_gen`, then a deployment helper only if its script exists, then HTTP only if an API key is already configured. Do not ask for approval to skip a missing tool.
 
 Never write API keys into skill files. Read credentials only from the environment or existing project configuration.
 

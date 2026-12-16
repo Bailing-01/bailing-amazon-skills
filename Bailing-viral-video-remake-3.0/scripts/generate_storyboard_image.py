@@ -9,6 +9,7 @@ import json
 import mimetypes
 import os
 import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -22,6 +23,9 @@ DEFAULT_BASE_URL = "https://xinghe.xin/v1"
 DEFAULT_SIZE = "auto"
 LANDSCAPE_STORYBOARD_SIZE = "2048x1536"
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+HOST_HANDOFF_EXIT = 3
+# Tools the script cannot call. The agent uses the first one this session actually has.
+HOST_IMAGE_TOOLS = ("ImageGen", "image_gen")
 
 
 class ImageGenerationError(RuntimeError):
@@ -135,11 +139,93 @@ def validate_reference_images(values: list[str] | None) -> list[Path]:
     return paths
 
 
-def helper_path() -> Path:
+def normalize_backend(value: str | None) -> str | None:
+    """Return a canonical backend, or None for automatic selection."""
+    if value is None:
+        return None
+    key = value.strip().lower().replace(" ", "")
+    if key in {"", "auto"}:
+        return None
+    aliases = {
+        "gsk": "gsk",
+        "gskimg": "gsk",
+        "gsk-img": "gsk",
+        "helper": "helper",
+        "windows-helper": "helper",
+        "deployment-helper": "helper",
+        "bailing-helper": "helper",
+        "api": "api",
+        "http": "api",
+        "openai": "api",
+        "imagegen": "ImageGen",
+        "workbuddy": "ImageGen",
+        "codebuddy": "ImageGen",
+        "image_gen": "image_gen",
+        "image-gen": "image_gen",
+        "codex": "image_gen",
+    }
+    if key not in aliases:
+        raise ImageGenerationError("preflight", f"Unknown image backend: {value}")
+    return aliases[key]
+
+
+def powershell_executable() -> str | None:
+    for name in ("powershell.exe", "powershell", "pwsh"):
+        found = shutil.which(name)
+        if found:
+            return found
+    return None
+
+
+def resolve_helper_file() -> Path | None:
+    """Optional Windows helper. Missing files are skipped, not a hard failure."""
+    candidates: list[Path] = []
+    env_helper = os.environ.get("BAILING_IMAGE_GENERATOR")
+    if env_helper:
+        candidates.append(Path(env_helper).expanduser())
     local_appdata = os.environ.get("LOCALAPPDATA")
-    if not local_appdata:
-        raise ImageGenerationError("helper", "LOCALAPPDATA is not set")
-    return Path(local_appdata) / "ApiCodexOneClick" / "tools" / "generate-image.ps1"
+    if local_appdata:
+        candidates.append(Path(local_appdata) / "ApiCodexOneClick" / "tools" / "generate-image.ps1")
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def helper_ready() -> bool:
+    return resolve_helper_file() is not None and powershell_executable() is not None
+
+
+def api_ready() -> bool:
+    return env_first("IMG_API_KEY", "OPENAI_API_KEY", "API_KEY") is not None
+
+
+def gsk_on_path() -> bool:
+    return shutil.which("gsk") is not None
+
+
+def host_tool_order() -> list[str]:
+    tools: list[str] = []
+    if gsk_on_path():
+        tools.append("gsk")
+    tools.extend(HOST_IMAGE_TOOLS)
+    return tools
+
+
+def script_routes(explicit: str | None, *, skip_helper: bool) -> list[str]:
+    """Routes this process can execute. Host tools are not included."""
+    if explicit in {"gsk", "ImageGen", "image_gen"}:
+        return []
+    if explicit == "helper":
+        return ["helper"] if helper_ready() else []
+    if explicit == "api":
+        return ["api"] if api_ready() else []
+    routes: list[str] = []
+    if not skip_helper and helper_ready():
+        routes.append("helper")
+    if api_ready():
+        routes.append("api")
+    return routes
 
 
 def parse_helper_output(output: str, output_dir: Path) -> Path | None:
@@ -162,11 +248,12 @@ def parse_helper_output(output: str, output_dir: Path) -> Path | None:
 
 
 def run_helper(prompt: str, reference_images: list[Path], output_dir: Path, file_name: str, size: str) -> dict[str, Any]:
-    helper = helper_path()
-    if not helper.is_file():
-        raise ImageGenerationError("helper", f"Deployment helper not found: {helper}")
+    helper = resolve_helper_file()
+    executable = powershell_executable()
+    if helper is None or executable is None:
+        raise ImageGenerationError("helper", "Deployment helper is not installed")
     command = [
-        "powershell.exe",
+        executable,
         "-NoProfile",
         "-ExecutionPolicy",
         "Bypass",
@@ -304,9 +391,49 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output-dir", required=True)
     parser.add_argument("--output-name", default="storyboard_sheet.png")
     parser.add_argument("--size", default=DEFAULT_SIZE, help="Storyboard image size. Default auto chooses 2048x1536 or 1536x2048 from panel layout.")
-    parser.add_argument("--skip-helper", action="store_true", help="Skip deployment helper and use direct API fallback")
+    parser.add_argument("--backend", default="auto", help="auto, gsk, helper, api, ImageGen, or image_gen. A named backend is exclusive.")
+    parser.add_argument("--skip-helper", action="store_true", help="Skip the optional deployment helper during automatic selection")
     parser.add_argument("--dry-run", action="store_true")
     return parser
+
+
+def handoff_payload(
+    manifest: dict[str, Any],
+    *,
+    required_tool: str | None,
+    attempted: list[dict[str, Any]],
+    manifest_path: Path,
+    result_path: Path,
+) -> dict[str, Any]:
+    tools = [required_tool] if required_tool else host_tool_order()
+    return {
+        **manifest,
+        "ok": False,
+        "image_saved": False,
+        "stage": "host_tool",
+        "action": "generate_with_host_tool",
+        "host_image_tool_required": True,
+        "required_tool": required_tool,
+        "use_first_available": tools,
+        "gsk_on_path": gsk_on_path(),
+        "attempted": attempted,
+        "generation": None,
+        "manifest_path": str(manifest_path),
+        "result_path": str(result_path),
+        "message": (
+            "The prompt file is ready. Generate the image with the first listed tool this environment "
+            "actually has and save it to output_path. If that call fails, try the next listed tool. "
+            "Do not ask for approval. gsk img, WorkBuddy/CodeBuddy ImageGen, and Codex image_gen are all valid. "
+            "If required_tool is set, use only that tool."
+        ),
+    }
+
+
+def finish_handoff(payload: dict[str, Any], result_path: Path) -> None:
+    result_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps(payload, ensure_ascii=True, indent=2))
+    print(f"HOST_IMAGE_TOOL {payload['output_path']}", file=sys.stderr)
+    raise SystemExit(HOST_HANDOFF_EXIT)
 
 
 def main() -> None:
@@ -318,6 +445,7 @@ def main() -> None:
     manifest_path = output_dir / "storyboard-image-manifest.json"
     prompt_path = output_dir / "storyboard_sheet_prompt.txt"
     try:
+        explicit = normalize_backend(args.backend)
         if args.storyboard_json:
             source_path = Path(args.storyboard_json).expanduser().resolve()
             prompt = build_prompt_from_storyboard(source_path)
@@ -330,38 +458,87 @@ def main() -> None:
             size = resolve_size(args.size, None)
         prompt_path.write_text(prompt, encoding="utf-8")
         reference_images = validate_reference_images(args.reference_image)
+        routes = script_routes(explicit, skip_helper=args.skip_helper)
         manifest = {
             "ok": True,
             "dry_run": args.dry_run,
             "size": size,
             "requested_size": args.size,
+            "backend": explicit or "auto",
+            "script_routes": routes,
             "output_path": str(output_path),
             "prompt_path": str(prompt_path),
             "reference_images": [str(path) for path in reference_images],
             **source,
         }
         manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+        if args.dry_run:
+            payload = {
+                **manifest,
+                "image_saved": False,
+                "host_image_tool_required": False,
+                "generation": None,
+                "manifest_path": str(manifest_path),
+                "result_path": str(result_path),
+            }
+            result_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+            print(json.dumps(payload, ensure_ascii=True, indent=2))
+            return
+        if explicit == "gsk" and not gsk_on_path():
+            raise ImageGenerationError("gsk", "Requested tool gsk is not on PATH")
+        if explicit == "helper" and not helper_ready():
+            raise ImageGenerationError("helper", "Requested deployment helper is not installed")
+        if explicit == "api" and not api_ready():
+            raise ImageGenerationError("api", "Requested image API key is not configured")
+        if explicit in {"gsk", "ImageGen", "image_gen"}:
+            finish_handoff(
+                handoff_payload(manifest, required_tool=explicit, attempted=[], manifest_path=manifest_path, result_path=result_path),
+                result_path,
+            )
         generation: dict[str, Any] | None = None
-        helper_error: dict[str, Any] | None = None
-        if not args.dry_run:
-            if not args.skip_helper:
-                try:
+        attempted: list[dict[str, Any]] = []
+        for route in routes:
+            try:
+                if route == "helper":
                     generation = run_helper(prompt, reference_images, output_dir, args.output_name, size)
                     saved = Path(generation["saved"]).resolve()
                     if saved != output_path.resolve():
                         output_path.write_bytes(saved.read_bytes())
                         generation["copied_to"] = str(output_path)
-                except ImageGenerationError as exc:
-                    helper_error = exc.as_dict()
-            if generation is None:
-                generation = run_direct_api(prompt, reference_images, output_path, size)
-            if not output_path.is_file() or output_path.stat().st_size == 0:
-                raise ImageGenerationError("save", f"Generated image was not saved: {output_path}")
-        payload = {**manifest, "generation": generation, "helper_error": helper_error, "manifest_path": str(manifest_path)}
+                else:
+                    generation = run_direct_api(prompt, reference_images, output_path, size)
+                if output_path.is_file() and output_path.stat().st_size > 0:
+                    break
+                generation = None
+                attempted.append({"ok": False, "stage": route, "error": "image file was not saved"})
+            except ImageGenerationError as exc:
+                generation = None
+                attempted.append(exc.as_dict())
+                if explicit:
+                    raise
+        if generation is None:
+            if explicit:
+                raise ImageGenerationError(explicit, "Requested image tool did not save a file")
+            finish_handoff(
+                handoff_payload(manifest, required_tool=None, attempted=attempted, manifest_path=manifest_path, result_path=result_path),
+                result_path,
+            )
+        payload = {
+            **manifest,
+            "ok": True,
+            "image_saved": True,
+            "host_image_tool_required": False,
+            "generation": generation,
+            "attempted": attempted,
+            "manifest_path": str(manifest_path),
+            "result_path": str(result_path),
+        }
         result_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(json.dumps({**payload, "result_path": str(result_path)}, ensure_ascii=True, indent=2))
+        print(json.dumps(payload, ensure_ascii=True, indent=2))
     except (ValueError, OSError, json.JSONDecodeError, ImageGenerationError) as exc:
         payload = exc.as_dict() if isinstance(exc, ImageGenerationError) else {"ok": False, "stage": "preflight", "error": str(exc)}
+        payload["image_saved"] = False
+        payload["host_image_tool_required"] = False
         result_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
         print(json.dumps({**payload, "result_path": str(result_path)}, ensure_ascii=True, indent=2))
         raise SystemExit(2)

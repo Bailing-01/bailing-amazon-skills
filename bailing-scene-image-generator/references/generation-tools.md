@@ -4,15 +4,18 @@ Read this file for direct image generation. Unless the user explicitly asks for 
 
 ## Priority
 
-1. First attempt the deployment helper written by the installer for the actual image generation call.
-2. Resolve the helper from `BAILING_IMAGE_GENERATOR` first, then `%LOCALAPPDATA%\ApiCodexOneClick\tools\generate-image.ps1`.
-3. The helper owns the endpoint, model, key selection, request shape, output saving, and Markdown preview behavior. Do not ask the user for an API key.
-4. The helper routes reference-image requests to `https://__BAILING_DOMAIN_KEEP__/v1/images/edits` and text-only requests to `https://__BAILING_DOMAIN_KEEP__/v1/images/generations`.
-5. Use the fixed model configured by the helper: `gpt-image-2`.
-6. If the helper is missing, unavailable, fails, or cannot save/display the generated image, use built-in Codex `image_gen` as the final fallback.
-7. Do not call built-in `image_gen` before resolving and attempting the helper.
-8. Default scene-image size is square `1:1`; use helper size `1024x1024` unless the user specifies another size.
-9. Final images must be generated directly by the helper or built-in `image_gen`. Do not use local scripts to stitch, composite, replace backgrounds, overlay final text, or create placeholder images.
+If the user explicitly names an image tool, use that tool only.
+
+Otherwise use the first tool that is actually available. Do not ask for approval when an earlier tool is missing or its call fails.
+
+1. The deployment helper, only when the helper file exists and PowerShell can run it. Resolve `BAILING_IMAGE_GENERATOR` first, then `%LOCALAPPDATA%\ApiCodexOneClick\tools\generate-image.ps1`. If neither file exists, or PowerShell is not installed, skip this route without calling it. Do not ask the user for an API key. When this route is selected, the helper owns the endpoint, model, key selection, request shape, output saving, and Markdown preview. It routes reference-image requests to `https://__BAILING_DOMAIN_KEEP__/v1/images/edits` and text-only requests to `https://__BAILING_DOMAIN_KEEP__/v1/images/generations`, using model `gpt-image-2`.
+2. `gsk img` + gpt-image-2, when the `gsk` command is on PATH. Call once per image with `--args-file` JSON (`model`, `aspect_ratio`, `image_urls`, and the full prompt `query`).
+3. The image tool built into this session: WorkBuddy/CodeBuddy `ImageGen`, or Codex `image_gen`. Call it directly when the helper and `gsk` are not available. A missing Windows helper is not a reason to wait.
+4. An OpenAI-compatible HTTP image API, only when `IMG_API_KEY`, `OPENAI_API_KEY`, or `API_KEY` is already configured.
+
+Default scene-image size is square `1:1`; use size `1024x1024` unless the user specifies another size.
+
+Final images must be generated directly by `gsk img`, `ImageGen`, `image_gen`, the helper, or the configured HTTP API. Do not use local scripts to stitch, composite, replace backgrounds, overlay final text, or create placeholder images.
 
 ## Helper Command
 
@@ -50,7 +53,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File $helper `
 
 ## Multi-Image Calls
 
-For more than one final image, use staggered concurrency:
+For `gsk img`, `ImageGen`, and `image_gen`, make one generation call per image and save each file. The PowerShell jobs below apply only when the selected route is the deployment helper.
+
+For more than one helper image, use staggered concurrency:
 
 - Create one prompt file and one output filename per image.
 - Submit the first helper call as a background job.
@@ -64,7 +69,7 @@ For more than one final image, use staggered concurrency:
 - After every successful generation, confirm the local file exists.
 - The final response must list the local path for each image and show Markdown previews when supported.
 - If helper output returns a URL or base64 data instead of a path, save it to the local output directory before delivery.
-- If both helper and built-in `image_gen` fail, explain both failure reasons where available and deliver the prompt pack as a fallback, clearly stating that images were not generated.
+- If every available route fails, explain the failure reasons where available and deliver the prompt pack as a fallback, clearly stating that images were not generated. Do not invent image files.
 
 ## No Automatic Regeneration
 
